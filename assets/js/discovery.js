@@ -4,31 +4,43 @@
   var steps = Array.prototype.slice.call(form.querySelectorAll('.dq-step'));
   var back = document.getElementById('dq-back'), next = document.getElementById('dq-next'), submit = document.getElementById('dq-submit');
   var bar = document.getElementById('dq-bar'), saved = document.getElementById('dq-saved'), err = document.getElementById('dq-err');
-  var KEY = 'crafted_discovery_v2', cur = 0, t;
+  var KEY = 'crafted_discovery_v2', cur = 0, t, seen = {};
+  var pills = Array.prototype.slice.call(document.querySelectorAll('#dq-pills button')), lock = document.getElementById('dq-lock');
+  var names = pills.map(function(b){ return b.querySelector('.dq-pt').textContent; });
 
   function store(){ try { var d = {}; Array.prototype.forEach.call(form.elements, function(el){
       if (!el.name || el.name === '_gotcha') return;
       if (el.type === 'radio' || el.type === 'checkbox') { if (el.checked) (d[el.name] = d[el.name] || []).push(el.value); }
       else if (el.value) d[el.name] = el.value; });
-      localStorage.setItem(KEY, JSON.stringify({ d: d, s: cur })); saved.textContent = 'Saved'; clearTimeout(t); t = setTimeout(function(){ saved.textContent = ''; }, 1500);
+      localStorage.setItem(KEY, JSON.stringify({ d: d, s: cur, v: Object.keys(seen) })); saved.textContent = 'Saved'; clearTimeout(t); t = setTimeout(function(){ saved.textContent = ''; }, 1500);
     } catch (e) {} }
   function restore(){ try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o) return;
       Array.prototype.forEach.call(form.elements, function(el){ var v = o.d[el.name]; if (v == null) return;
         if (el.type === 'radio' || el.type === 'checkbox') el.checked = v.indexOf(el.value) > -1; else el.value = v; });
+      (o.v || []).forEach(function(n){ seen[n] = 1; });
       show(Math.min(o.s || 0, steps.length - 1));
     } catch (e) {} }
   function show(i){
     steps.forEach(function(s, n){ s.hidden = n !== i; });
     cur = i; back.hidden = i === 0; next.hidden = i === steps.length - 1; submit.hidden = i !== steps.length - 1;
-    bar.style.width = ((i + 1) / steps.length * 100) + '%'; err.hidden = true;
+    seen[i] = 1; err.hidden = true;
+    var done = Object.keys(seen).length; bar.style.width = (done / steps.length * 100) + '%';
+    pills.forEach(function(b, n){ b.classList.toggle('is-cur', n === i); b.classList.toggle('is-done', !!seen[n] && n !== i); b.setAttribute('aria-current', n === i ? 'step' : 'false'); });
+    var left = []; for (var n = 0; n < steps.length; n++) if (!seen[n]) left.push(n);
+    submit.disabled = left.length > 0;
+    lock.hidden = left.length === 0;
+    if (left.length) lock.innerHTML = 'Review every page to send. Still to go: ' + left.map(function(n){ return '<button type="button" data-go="' + n + '">' + (n + 1) + '. ' + names[n] + '</button>'; }).join(' ');
   }
+  function ok0(){ return !Array.prototype.some.call(steps[0].querySelectorAll('[required]'), function(el){ return !el.checkValidity(); }); }
+  function go(i){ if (i === cur) return; if (i > 0 && !ok0()) { if (cur !== 0) show(0); valid(0); top(); return; } show(i); store(); top(); }
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-go]'); if (b && form.contains(b) || b && b.closest('#dq-pills')) go(parseInt(b.getAttribute('data-go'), 10)); });
   function valid(i){
     var bad = null;
     steps[i].querySelectorAll('[required]').forEach(function(el){ if (!bad && !el.checkValidity()) bad = el; });
     if (bad) { err.textContent = 'Please fill in: ' + bad.closest('.dq').querySelector('.dq-l').textContent.replace(/^\d+/, '').trim(); err.hidden = false; bad.focus(); return false; }
     return true;
   }
-  function top(){ var y = form.getBoundingClientRect().top + window.scrollY - 110; window.scrollTo({ top: y, behavior: 'smooth' }); }
+  function top(){ var y = document.querySelector('.dq-progress').getBoundingClientRect().top + window.scrollY - 100; window.scrollTo({ top: y, behavior: 'smooth' }); }
 
   next.addEventListener('click', function(){ if (!valid(cur)) return; show(cur + 1); store(); top(); });
   back.addEventListener('click', function(){ show(cur - 1); store(); top(); });
@@ -37,6 +49,7 @@
 
   form.addEventListener('submit', function(e){
     e.preventDefault();
+    if (Object.keys(seen).length < steps.length) { show(cur); lock.hidden = false; return; }
     for (var i = 0; i < steps.length; i++) {
       var miss = Array.prototype.some.call(steps[i].querySelectorAll('[required]'), function(el){ return !el.checkValidity(); });
       if (miss) { show(i); valid(i); top(); return; }
