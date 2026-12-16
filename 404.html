@@ -17,6 +17,7 @@
   gtag('js', new Date());
   try{var q=location.search;if(/[?&]team=1\b/.test(q))localStorage.setItem('crafted_team','1');if(/[?&]team=0\b/.test(q))localStorage.removeItem('crafted_team');if(localStorage.getItem('crafted_team')==='1')gtag('set',{traffic_type:'internal'});}catch(e){}
   gtag('config', 'G-99HH04SY9J');
+  gtag('event','page_not_found',{bad_path:location.pathname+location.search,came_from:document.referrer||'(direct)'});
 </script>
 <link rel="preload" href="/assets/fonts/archivo-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/source-serif-4-300.woff2" as="font" type="font/woff2" crossorigin>
